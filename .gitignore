@@ -1,0 +1,20 @@
+# Vivado generated files
+.Xil/
+*.cache/
+*.gen/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.jou
+*.log
+*.bit
+*.dcp
+*.wdb
+
+# GHDL generated files
+work-obj*.cf
+*.ghw
+*.vcd
+*.o
+/tb_lift_top
