@@ -3,8 +3,10 @@
 -- Top-level: menghubungkan semua modul ke pin Zybo Z7-10.
 --
 --   btn[0..3] : panggil / pilih lantai 1..4
+--   sw[0]     : emergency stop (naik = lift berhenti total)
+--   sw[1]     : simulasi overload (naik = kelebihan beban)
+--   sw[2]     : tahan pintu tetap terbuka
 --   sw[3]     : reset (naik = reset, turunkan untuk menjalankan lift)
---   sw[0..2]  : belum dipakai (tahap 2: emergency, overload, tahan pintu)
 --   led[0..3] : posisi lift
 --   led6_rgb  : status / arah lift
 --
@@ -38,6 +40,8 @@ end entity lift_top;
 
 architecture structural of lift_top is
     signal rst_sync0, rst : std_logic := '1';
+    signal sw_s0, sw_s1   : std_logic_vector(2 downto 0) := (others => '0');
+    signal emergency, overload, hold_door : std_logic;
     signal tick           : std_logic;
     signal btn_pulse      : std_logic_vector(NUM_FLOORS-1 downto 0);
     signal req, clr_req   : std_logic_vector(NUM_FLOORS-1 downto 0);
@@ -46,14 +50,20 @@ architecture structural of lift_top is
     signal dir_up         : std_logic;
     signal state          : lift_state_t;
 begin
-    -- Sinkronisasi switch reset ke clock
+    -- Sinkronisasi switch ke clock (dua flip-flop) untuk menghindari metastabilitas
     process (sysclk)
     begin
         if rising_edge(sysclk) then
             rst_sync0 <= sw(3);
             rst       <= rst_sync0;
+            sw_s0     <= sw(2 downto 0);
+            sw_s1     <= sw_s0;
         end if;
     end process;
+
+    emergency <= sw_s1(0);
+    overload  <= sw_s1(1);
+    hold_door <= sw_s1(2);
 
     -- Debouncer untuk tiap tombol lantai
     gen_debounce : for i in 0 to NUM_FLOORS-1 generate
@@ -99,6 +109,9 @@ begin
             clk       => sysclk,
             rst       => rst,
             tick      => tick,
+            emergency => emergency,
+            overload  => overload,
+            hold_door => hold_door,
             req_here  => req_here,
             req_above => req_above,
             req_below => req_below,
@@ -116,6 +129,8 @@ begin
             tick      => tick,
             state     => state,
             cur_floor => cur_floor,
+            emergency => emergency,
+            overload  => overload,
             led       => led,
             rgb_r     => led6_r,
             rgb_g     => led6_g,

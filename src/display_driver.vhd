@@ -5,14 +5,16 @@
 --   LD0..LD3 : posisi lift (LD0 = lantai 1, LD3 = lantai 4).
 --              Saat bergerak, LED bergantian antara lantai asal dan tujuan
 --              supaya terlihat lift sedang pindah lantai.
+--              Saat emergency, LED diam di lantai terakhir.
 --
---   LED RGB (LD6):
---     mati    = idle
---     hijau   = bergerak naik
---     biru    = bergerak turun
---     putih   = pintu terbuka
---     kuning  = pintu menutup
---     (merah disiapkan untuk emergency / overload di tahap 2)
+--   LED RGB (LD6), urutan prioritas:
+--     merah menyala terus = emergency stop
+--     merah berkedip      = overload
+--     mati                = idle
+--     hijau               = bergerak naik
+--     biru                = bergerak turun
+--     putih               = pintu terbuka
+--     kuning              = pintu menutup
 --
 -- LED RGB Zybo sangat terang, jadi diredupkan dengan PWM sederhana.
 -- RGB_DUTY dari 256: 32 = sekitar 12,5% kecerahan, 256 = nyala penuh.
@@ -33,6 +35,8 @@ entity display_driver is
         tick      : in  std_logic;
         state     : in  lift_state_t;
         cur_floor : in  floor_t;
+        emergency : in  std_logic;
+        overload  : in  std_logic;
         led       : out std_logic_vector(NUM_FLOORS-1 downto 0);
         rgb_r     : out std_logic;
         rgb_g     : out std_logic;
@@ -76,8 +80,9 @@ begin
     end process;
     pwm_on <= '1' when to_integer(pwm_cnt) < RGB_DUTY else '0';
 
-    -- Lantai tujuan saat sedang bergerak
-    moving <= '1' when state = S_MOVE_UP or state = S_MOVE_DOWN else '0';
+    -- Lantai tujuan saat sedang bergerak (tidak bergerak kalau emergency)
+    moving <= '1' when (state = S_MOVE_UP or state = S_MOVE_DOWN) and emergency = '0'
+              else '0';
 
     next_floor <= cur_floor + 1 when state = S_MOVE_UP   else
                   cur_floor - 1 when state = S_MOVE_DOWN else
@@ -86,17 +91,23 @@ begin
     led <= onehot(next_floor) when moving = '1' and blink = '1' else
            onehot(cur_floor);
 
-    -- Warna RGB sesuai state
-    process (state)
+    -- Warna RGB: emergency dan overload menimpa warna state
+    process (state, emergency, overload, blink)
     begin
         col_r <= '0'; col_g <= '0'; col_b <= '0';
-        case state is
-            when S_IDLE       => null;
-            when S_MOVE_UP    => col_g <= '1';
-            when S_MOVE_DOWN  => col_b <= '1';
-            when S_DOOR_OPEN  => col_r <= '1'; col_g <= '1'; col_b <= '1';
-            when S_DOOR_CLOSE => col_r <= '1'; col_g <= '1';
-        end case;
+        if emergency = '1' then
+            col_r <= '1';                            -- merah menyala terus
+        elsif overload = '1' then
+            col_r <= blink;                          -- merah berkedip
+        else
+            case state is
+                when S_IDLE       => null;
+                when S_MOVE_UP    => col_g <= '1';
+                when S_MOVE_DOWN  => col_b <= '1';
+                when S_DOOR_OPEN  => col_r <= '1'; col_g <= '1'; col_b <= '1';
+                when S_DOOR_CLOSE => col_r <= '1'; col_g <= '1';
+            end case;
+        end if;
     end process;
 
     rgb_r <= col_r and pwm_on;
