@@ -16,7 +16,7 @@ src/
   display_driver.vhd  LED posisi + LED RGB status
   lift_top.vhd        top-level
 sim/
-  tb_lift_top.vhd     testbench (4 skenario)
+  tb_lift_top.vhd     testbench (7 skenario: gerak, LOOK, pintu, emergency, overload, tahan pintu)
 constraints/
   zybo_z7_10.xdc      pin Zybo Z7-10
 ```
@@ -26,10 +26,17 @@ constraints/
 | Komponen  | Fungsi |
 |-----------|--------|
 | BTN0–BTN3 | Panggil / pilih lantai 1–4 |
+| SW0       | **Emergency stop**: lift berhenti total, lanjut persis dari titik berhenti saat dilepas |
+| SW1       | **Overload** (disimulasikan): lift dilarang berangkat, pintu dibuka dan ditahan |
+| SW2       | **Tahan pintu**: pintu tetap terbuka selama switch naik |
 | SW3       | Reset (naik = reset, **turunkan untuk menjalankan**) |
-| SW0–SW2   | Disiapkan untuk tahap 2 (emergency, overload, tahan pintu) |
 | LD0–LD3   | Posisi lift; berkedip antara lantai asal–tujuan saat bergerak |
-| LED RGB   | Mati = idle, hijau = naik, biru = turun, putih = pintu terbuka, kuning = pintu menutup |
+| LED RGB   | Mati = idle, hijau = naik, biru = turun, putih = pintu terbuka, kuning = pintu menutup, **merah menyala = emergency, merah berkedip = overload** |
+
+Aturan keselamatan:
+- Emergency membekukan seluruh FSM. Tombol lantai yang ditekan saat emergency tetap tersimpan di antrean.
+- Overload tidak menghentikan lift yang sedang bergerak (kelebihan beban terjadi saat pintu terbuka), tapi lift tidak akan berangkat dari lantai berikutnya sampai overload hilang.
+- Emergency punya prioritas di atas overload dan tombol tahan pintu.
 
 Timing default: pindah 1 lantai 2 detik, pintu terbuka 3 detik, pintu menutup 1 detik.
 Ubah lewat generic di `lift_top.vhd`.
@@ -40,8 +47,8 @@ Ubah lewat generic di `lift_top.vhd`.
 2. Tambahkan semua file di `src/` sebagai design source, `sim/tb_lift_top.vhd` sebagai simulation source,
    dan `constraints/zybo_z7_10.xdc` sebagai constraint.
 3. Set `lift_top` sebagai top, lalu Generate Bitstream dan program board.
-4. Simulasi: set `tb_lift_top` sebagai top simulasi, Run Behavioral Simulation, jalankan sekitar 7 µs.
-   Hasilnya muncul di Tcl console ("SEMUA TES LULUS").
+4. Simulasi: set `tb_lift_top` sebagai top simulasi, Run Behavioral Simulation, 
+   Jalankan `run all` di Tcl console, hasilnya "SEMUA TES LULUS" (sekitar 20 µs).
 
 ## Simulasi dengan GHDL (opsional)
 
